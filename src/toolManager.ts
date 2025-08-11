@@ -64,7 +64,7 @@ export class ToolManager {
           properties: {
             objects: {
               type: "string",
-              description: "Comma-separated list of Salesforce objects (e.g., 'Account, Contact, CustomObject__c')"
+              description: "Comma-separated list of Salesforce objects (e.g., 'Account, Contact, CustomObject__c'). Use 'ALL', 'all objects', 'whole org', or '*' to include every object."
             },
             outputFile: {
               type: "string",
@@ -150,25 +150,36 @@ export class ToolManager {
   private async createDataDictionaryFromSalesforce(args: any): Promise<any> {
     const { objects, outputFile } = args;
     try {
-      const objectNames = objects.split(',').map((s: string) => s.trim()).filter((s: string) => s.length > 0);
-      if (objectNames.length === 0) {
+      const rawTokens: string[] = (objects || '')
+        .split(',')
+        .map((s: string) => s.trim())
+        .filter((s: string) => s.length > 0);
+
+      if (rawTokens.length === 0) {
         return { content: [{ type: "text", text: "Please provide at least one Salesforce object name." }] };
       }
 
       const allObjects = await this.salesforceManager.listAllObjects();
-      const resolvedNames: string[] = [];
+      const wantsAllRegex = /^(all|all objects|everything|whole org|entire org|\*)$/i;
+      const wantsAll = rawTokens.some((t: string) => wantsAllRegex.test(t));
+
+      let resolvedNames: string[] = [];
       const notFound: string[] = [];
 
-      for (const name of objectNames) {
-        const match = allObjects.find(o => o.toLowerCase() === name.toLowerCase());
-        if (match) {
-          resolvedNames.push(match);
-        } else {
-          const similar = await this.salesforceManager.findSimilarObjects(name);
-          if (similar.length > 0) {
-            resolvedNames.push(similar[0]);
+      if (wantsAll) {
+        resolvedNames = [...allObjects];
+      } else {
+        for (const name of rawTokens) {
+          const match = allObjects.find(o => o.toLowerCase() === name.toLowerCase());
+          if (match) {
+            resolvedNames.push(match);
           } else {
-            notFound.push(name);
+            const similar = await this.salesforceManager.findSimilarObjects(name);
+            if (similar.length > 0) {
+              resolvedNames.push(similar[0]);
+            } else {
+              notFound.push(name);
+            }
           }
         }
       }
@@ -180,8 +191,16 @@ export class ToolManager {
       const workbook = XLSX.utils.book_new();
       const processed: string[] = [];
 
+      // Safety: avoid massive workbooks by limiting sheet name collisions and catch describe failures per object
+
       for (const objName of resolvedNames) {
-        const desc = await this.salesforceManager.describeObject(objName);
+        let desc: SalesforceObject;
+        try {
+          desc = await this.salesforceManager.describeObject(objName);
+        } catch (e) {
+          processed.push(`${objName} -> ERROR: ${(e as Error).message}`);
+          continue;
+        }
         const rows = desc.fields.map(f => ({
           "Field Name": f.name,
           "Type": f.type,

@@ -112,12 +112,18 @@ Find objects similar to "Account"
 Create an Excel data dictionary from one or more Salesforce objects (one tab per object labeled with the object label).
 
 **Parameters:**
-- `objects` (string): Comma-separated list of Salesforce objects (e.g., "Account, Contact, Opportunity")
+- `objects` (string): Comma-separated list of Salesforce objects (e.g., "Account, Contact, Opportunity"). You can also pass one of: `ALL`, `all objects`, `whole org`, `*` to include every object returned by `sf sobject list --sobject all`.
 - `outputFile` (string): Excel filename (e.g., "data_dictionary.xlsx")
 
 **Example:**
 ```
 Create a data dictionary for Account, Contact, Opportunity and save to data_dictionary.xlsx
+```
+
+You can also generate a dictionary for the entire org:
+
+```
+Create a data dictionary for ALL and save to full_org_dictionary.xlsx
 ```
 
 ## Example Usage

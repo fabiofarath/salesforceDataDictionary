@@ -15,7 +15,7 @@ class SalesforceMCPServer {
   constructor() {
     this.server = new Server({
       name: "Salesforce Data Dictionary",
-      version: "1.0.0",
+      version: "1.0.4",
     });
 
     this.toolManager = new ToolManager();
